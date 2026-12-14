@@ -1,0 +1,21 @@
+@CleopatraAi_HostAddress = http://localhost:5162
+
+GET {{CleopatraAi_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{CleopatraAi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
+
+POST {{CleopatraAi_HostAddress}}/Response/
+Content-Type: application/json
+
+{
+    "sourceLanguage": "English",
+    "targetLanguage": "Russian",
+    "instructions": "Use professional language",
+    "text": "Artificial intelligence is changing the world."
+}
