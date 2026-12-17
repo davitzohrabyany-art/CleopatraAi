@@ -9,13 +9,3 @@ GET {{CleopatraAi_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
-
-POST {{CleopatraAi_HostAddress}}/Response/
-Content-Type: application/json
-
-{
-    "sourceLanguage": "English",
-    "targetLanguage": "Russian",
-    "instructions": "Use professional language",
-    "text": "Artificial intelligence is changing the world."
-}
