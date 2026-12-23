@@ -11,16 +11,19 @@ namespace CleopatraAi.Db
         {
             var configuration = new ConfigurationBuilder()
                 .SetBasePath(Directory.GetCurrentDirectory())
-                .AddJsonFile("appsettings.json")
+                .AddJsonFile("appsettings.json", optional: true)
+                .AddUserSecrets<HotelDbContextFactory>(optional: true)
+                .AddEnvironmentVariables()
                 .Build();
 
-            var connectionString =
-                configuration.GetConnectionString("DefaultConnection");
+            var connectionString = configuration.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException(
+                    "Database connection string is missing. Configure ConnectionStrings:DefaultConnection.");
 
             var optionsBuilder =
                 new DbContextOptionsBuilder<HotelDbContext>();
 
-            optionsBuilder.UseSqlServer(connectionString);
+            optionsBuilder.UseNpgsql(connectionString);
 
             return new HotelDbContext(optionsBuilder.Options);
         }

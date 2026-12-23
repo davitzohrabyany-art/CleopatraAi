@@ -1,5 +1,6 @@
-﻿using Microsoft.Extensions.AI;
+﻿using System.Text.Json;
 using CleopatraAi.Model;
+using Microsoft.Extensions.AI;
 
 namespace CleopatraAi.Services
 {
@@ -16,7 +17,7 @@ namespace CleopatraAi.Services
             _hotelService = hotelService;
         }
 
-        public async Task<string> ProcessMessageAsync(string message)
+        public async Task<AiAnalysisResultModel> ProcessMessageAsync(string message)
         {
             var response = await _chatClient.GetResponseAsync(
     $$"""
@@ -52,10 +53,11 @@ namespace CleopatraAi.Services
     Do not ask for information that is unnecessary.
 
     5. RESPONSE:
-    - For GENERAL questions, provide a helpful answer.
+    - Always provide a helpful, non-empty answer. Never set answer to null.
+    - For GENERAL questions, answer helpfully.
     - For NOT_RELATED requests, politely redirect the user.
-    - For HOTEL_INFO requests, leave answer null if hotel
-      information must first be retrieved.
+    - For HOTEL_INFO requests you cannot verify, say what information is missing
+      and ask a useful follow-up question. Do not leave answer empty.
     - Never invent room availability, prices or hotel policies.
 
     Return ONLY valid JSON in this format:
@@ -70,16 +72,56 @@ namespace CleopatraAi.Services
       "budget": null,
       "currency": null,
       "missingInformation": [],
-      "answer": null
+      "answer": "A clear answer to the user's message."
     }
 
     User message: {{message}}
     """
 );
 
-            var decision = response.Text.Trim();
+            var responseText = response.Text.Trim();
+            if (string.IsNullOrWhiteSpace(responseText))
+            {
+                return new AiAnalysisResultModel
+                {
+                    Category = "GENERAL",
+                    Answer = "I couldn't generate an answer just now. Please try again."
+                };
+            }
 
-            return decision;
+            AiAnalysisResultModel? result;
+            try
+            {
+                result = JsonSerializer.Deserialize<AiAnalysisResultModel>(
+                    responseText,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            }
+            catch (JsonException)
+            {
+                return new AiAnalysisResultModel
+                {
+                    Category = "GENERAL",
+                    Answer = responseText
+                };
+            }
+
+            if (result is null)
+            {
+                return new AiAnalysisResultModel
+                {
+                    Category = "GENERAL",
+                    Answer = "I couldn't understand the response. Please try asking another way."
+                };
+            }
+
+            if (string.IsNullOrWhiteSpace(result.Answer))
+            {
+                result.Answer = result.RequiresHotelService
+                    ? "I don't have enough verified hotel information to answer that. Please provide more details or contact the hotel."
+                    : "I couldn't generate a complete answer. Please try rephrasing your question.";
+            }
+       
+            return result;
         }
     }
 }
