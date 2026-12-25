@@ -19,6 +19,7 @@
         public string? Currency { get; set; }
 
         public List<string> MissingInformation { get; set; } = [];
+        public List<int?> RoomsInHotelFromDb { get; set; } = [];
 
         public string? Answer { get; set; }
     }

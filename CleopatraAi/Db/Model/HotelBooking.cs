@@ -26,6 +26,8 @@
 
         public int Babies { get; set; }
 
+        public int? RoomNumber { get; set; }
+
         public string? Meal { get; set; }
 
         public string? Country { get; set; }

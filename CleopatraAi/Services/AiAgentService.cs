@@ -58,7 +58,7 @@ namespace CleopatraAi.Services
     - For NOT_RELATED requests, politely redirect the user.
     - For HOTEL_INFO requests you cannot verify, say what information is missing
       and ask a useful follow-up question. Do not leave answer empty.
-    - Never invent room availability, prices or hotel policies.
+    -Give available hotel information when possible and its needed (like user wants to book), but do not provide unverified information.
 
     Return ONLY valid JSON in this format:
 
@@ -72,7 +72,8 @@ namespace CleopatraAi.Services
       "budget": null,
       "currency": null,
       "missingInformation": [],
-      "answer": "A clear answer to the user's message."
+      "answer": "A clear answer to the user's message.",
+      "RoomsInHotelFromDb": []
     }
 
     User message: {{message}}
@@ -120,7 +121,26 @@ namespace CleopatraAi.Services
                     ? "I don't have enough verified hotel information to answer that. Please provide more details or contact the hotel."
                     : "I couldn't generate a complete answer. Please try rephrasing your question.";
             }
-       
+
+            if (!result.MissingInformation?.Any() == true && result.Budget != null && result.Currency != null && result.CheckIn != null && result.CheckOut != null && result.GuestCount != null)
+            {
+                var queryResult = await _hotelService.GetAvailableRoomsAsync(
+                    result.CheckIn.Value,
+                    result.CheckOut.Value,
+                    result.GuestCount.Value,
+                    result.RoomType ?? string.Empty,
+                    result.Budget.Value);
+                result.RoomsInHotelFromDb = queryResult;
+                if (result.RoomsInHotelFromDb.Any()) {
+                    result.Answer = "Here is your options based on the provided details. Please note that availability and prices may vary, so it's best to check with the hotel directly for the most accurate information.";
+                }
+                else
+                {
+                    result.Answer = "Unfortunately, there are no available rooms that match your criteria. Please consider adjusting your search parameters or contacting the hotel for further assistance.";
+
+                }
+            }
+
             return result;
         }
     }

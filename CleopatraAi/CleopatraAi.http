@@ -9,3 +9,14 @@ GET {{CleopatraAi_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+POST {{CleopatraAi_HostAddress}}/api/Response/options
+Content-Type: application/json
+
+{
+  "checkIn": "2016-07-10",
+  "checkOut": "2016-07-13",
+  "guestCount": 2,
+  "roomType": "A",
+  "budget": 500.00
+}

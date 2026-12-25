@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using CleopatraAi.Db;
 using CleopatraAi.Db.Model;
@@ -143,6 +144,58 @@ namespace CleopatraAi.Services
                 matchingHistoricalBookings = matchingBookings.Count,
                 examples = matchingBookings
             });
+        }
+
+        public async Task<List<int?>> GetAvailableRoomsAsync(DateTime checkIn,
+            DateTime checkOut,
+            int guestCount,
+            string roomType,
+            decimal budget)
+        {
+
+            if (checkOut <= checkIn)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(checkOut),
+                    "Check-out must be later than check-in.");
+            }
+
+            if (guestCount < 1)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(guestCount),
+                    "At least one guest is required.");
+            }
+
+            if (budget < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(budget),
+                    "Budget cannot be negative.");
+            }
+
+            var stayNights = (checkOut.Date - checkIn.Date).Days;
+            var arrivalMonth = checkIn.ToString("MMMM", CultureInfo.InvariantCulture);
+            var requestedRoomType = roomType?.Trim();
+
+            var matchingBookings = await _dbContext.HotelBookings
+                .AsNoTracking()
+                .Where(booking =>
+                    !booking.IsCanceled &&
+                    booking.ArrivalYear == checkIn.Year &&
+                    booking.ArrivalMonth == arrivalMonth &&
+                    booking.ArrivalDay == checkIn.Day &&
+                    booking.Adults + (booking.Children ?? 0) + booking.Babies >= guestCount &&
+                    booking.WeekendNights + booking.WeekNights >= stayNights &&
+                    booking.ADR * stayNights <= budget &&
+                    (string.IsNullOrEmpty(requestedRoomType) ||
+                     booking.ReservedRoomType == requestedRoomType))
+                .OrderBy(booking => booking.ADR)
+                .Take(10)
+                .Select(booking => booking.RoomNumber
+                )
+                .ToListAsync();
+            return matchingBookings;
         }
     }
 }
