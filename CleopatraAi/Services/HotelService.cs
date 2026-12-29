@@ -99,7 +99,9 @@ namespace CleopatraAi.Services
 
             var stayNights = (checkOut.Date - checkIn.Date).Days;
             var arrivalMonth = checkIn.ToString("MMMM", CultureInfo.InvariantCulture);
-            var requestedRoomType = roomType?.Trim();
+            var requestedRoomType = roomType?
+            .Replace("Type ", "", StringComparison.OrdinalIgnoreCase)
+            .Trim();
 
             var matchingBookings = await _dbContext.HotelBookings
                 .AsNoTracking()
@@ -110,7 +112,7 @@ namespace CleopatraAi.Services
                     booking.ArrivalDay == checkIn.Day &&
                     booking.Adults + (booking.Children ?? 0) + booking.Babies >= guestCount &&
                     booking.WeekendNights + booking.WeekNights >= stayNights &&
-                    booking.ADR * stayNights <= budget &&
+                    booking.ADR <= budget &&
                     (string.IsNullOrEmpty(requestedRoomType) ||
                      booking.ReservedRoomType == requestedRoomType))
                 .OrderBy(booking => booking.ADR)
@@ -176,8 +178,9 @@ namespace CleopatraAi.Services
 
             var stayNights = (checkOut.Date - checkIn.Date).Days;
             var arrivalMonth = checkIn.ToString("MMMM", CultureInfo.InvariantCulture);
-            var requestedRoomType = roomType?.Trim();
-
+            var requestedRoomType = roomType?
+            .Replace("Type ", "", StringComparison.OrdinalIgnoreCase)
+            .Trim();
             var matchingBookings = await _dbContext.HotelBookings
                 .AsNoTracking()
                 .Where(booking =>
@@ -187,7 +190,7 @@ namespace CleopatraAi.Services
                     booking.ArrivalDay == checkIn.Day &&
                     booking.Adults + (booking.Children ?? 0) + booking.Babies >= guestCount &&
                     booking.WeekendNights + booking.WeekNights >= stayNights &&
-                    booking.ADR * stayNights <= budget &&
+                    booking.ADR <= budget &&
                     (string.IsNullOrEmpty(requestedRoomType) ||
                      booking.ReservedRoomType == requestedRoomType))
                 .OrderBy(booking => booking.ADR)
