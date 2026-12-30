@@ -15,7 +15,7 @@ IChatClient chatClient = new OpenAI.Chat.ChatClient(
         Endpoint = new Uri("https://generativelanguage.googleapis.com/v1beta/openai/")
     }
 ).AsIChatClient();
-
+builder.Services.AddScoped<ConversationService>();
 builder.Services.AddSingleton<IChatClient>(chatClient);
 builder.Services.AddControllers();
 builder.Services.AddControllers();

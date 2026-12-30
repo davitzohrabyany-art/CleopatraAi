@@ -2,6 +2,8 @@
 {
     public class AiAnalysisResultModel
     {
+        public Guid ConversationId { get; set; }
+        public string? Hotel { get; set; }
         public required string Category { get; set; }
 
         public bool RequiresHotelService { get; set; }

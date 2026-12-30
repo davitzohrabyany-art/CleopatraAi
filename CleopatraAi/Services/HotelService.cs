@@ -55,6 +55,13 @@ namespace CleopatraAi.Services
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadAsStringAsync();
         }
+        public async Task<string> GetHotelAsync(string hotelName)
+        {
+            var response = await _httpClient.GetAsync(
+                $"/api/hotels/{hotelName}");
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsStringAsync();
+        }
         public async Task<string> GetHotelPoliciesAsync()
         {
             var response = await _httpClient.GetAsync(
@@ -74,7 +81,8 @@ namespace CleopatraAi.Services
             DateTime checkOut,
             int guestCount,
             string roomType,
-            decimal budget)
+            decimal budget,
+            string hotel)
         {
             if (checkOut <= checkIn)
             {
@@ -112,6 +120,7 @@ namespace CleopatraAi.Services
                     booking.ArrivalDay == checkIn.Day &&
                     booking.Adults + (booking.Children ?? 0) + booking.Babies >= guestCount &&
                     booking.WeekendNights + booking.WeekNights >= stayNights &&
+                    booking.Hotel == hotel &&
                     booking.ADR <= budget &&
                     (string.IsNullOrEmpty(requestedRoomType) ||
                      booking.ReservedRoomType == requestedRoomType))
@@ -144,6 +153,7 @@ namespace CleopatraAi.Services
                 requestedRoomType,
                 maximumHistoricalAdr = budget,
                 matchingHistoricalBookings = matchingBookings.Count,
+                hotel = matchingBookings.FirstOrDefault()?.Hotel,
                 examples = matchingBookings
             });
         }
@@ -152,7 +162,8 @@ namespace CleopatraAi.Services
             DateTime checkOut,
             int guestCount,
             string roomType,
-            decimal budget)
+            decimal budget,
+            string hotel)
         {
 
             if (checkOut <= checkIn)
@@ -190,6 +201,7 @@ namespace CleopatraAi.Services
                     booking.ArrivalDay == checkIn.Day &&
                     booking.Adults + (booking.Children ?? 0) + booking.Babies >= guestCount &&
                     booking.WeekendNights + booking.WeekNights >= stayNights &&
+                    booking.Hotel == hotel &&
                     booking.ADR <= budget &&
                     (string.IsNullOrEmpty(requestedRoomType) ||
                      booking.ReservedRoomType == requestedRoomType))

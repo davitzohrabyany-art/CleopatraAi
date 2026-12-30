@@ -12,8 +12,7 @@ namespace CleopatraAi.Db
         }
         public DbSet<HotelBooking> HotelBookings { get; set; }
 
-        public DbSet<HotelConversation> ConversationStates
-            => Set<HotelConversation>();
+        public DbSet<HotelConversation> ConversationStates { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -22,7 +21,15 @@ namespace CleopatraAi.Db
             modelBuilder.Entity<HotelBooking>()
                 .HasKey(h => h.BookingId);
 
+            
 
+            modelBuilder.Entity<HotelConversation>()
+                .Property(x => x.CheckIn)
+                .HasColumnType("date");
+
+            modelBuilder.Entity<HotelConversation>()
+                .Property(x => x.CheckOut)
+                .HasColumnType("date");
 
             modelBuilder.Entity<HotelBooking>()
                 .Property(x => x.ADR)

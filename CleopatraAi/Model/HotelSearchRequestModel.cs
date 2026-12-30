@@ -11,5 +11,6 @@ namespace CleopatraAi.Model
         public string? RoomType { get; set; }
 
         public decimal Budget { get; set; }
+        public string? Hotel { get; set; }
     }
 }

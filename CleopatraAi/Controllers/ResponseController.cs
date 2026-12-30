@@ -25,12 +25,13 @@ namespace CleopatraAi.Controllers
             {
                 return BadRequest(new AiAnalysisResultModel
                 {
+                    ConversationId = request.ConversationId,
                     Category = "GENERAL",
                     Answer = "Please enter a message so I can help you."
                 });
             }
 
-            var response = await _aiAgent.ProcessMessageAsync(request.Request);
+            var response = await _aiAgent.ProcessMessageAsync(request.Request, request.ConversationId);
             return Ok(response);
         }
 
@@ -67,7 +68,8 @@ namespace CleopatraAi.Controllers
                 request.CheckOut,
                 request.GuestCount,
                 request.RoomType ?? string.Empty,
-                request.Budget);
+                request.Budget,
+                request.Hotel ?? string.Empty);
 
             return Content(options, "application/json");
         }

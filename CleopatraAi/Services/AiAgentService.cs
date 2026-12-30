@@ -1,6 +1,8 @@
-﻿using System.Text.Json;
+﻿using CleopatraAi.Db;
+using CleopatraAi.Db.Model;
 using CleopatraAi.Model;
 using Microsoft.Extensions.AI;
+using System.Text.Json;
 
 namespace CleopatraAi.Services
 {
@@ -8,17 +10,48 @@ namespace CleopatraAi.Services
     {
         private readonly IChatClient _chatClient;
         private readonly HotelService _hotelService;
+        private readonly HotelDbContext _dbContext;
+        private readonly ConversationService _conversationService;
 
         public AiAgentService(
             IChatClient chatClient,
-            HotelService hotelService)
+            HotelService hotelService,
+            HotelDbContext dbContext,
+            ConversationService conversationService)
         {
             _chatClient = chatClient;
             _hotelService = hotelService;
+            _dbContext = dbContext;
+            _conversationService = conversationService;
         }
 
-        public async Task<AiAnalysisResultModel> ProcessMessageAsync(string message)
+        public async Task<AiAnalysisResultModel> ProcessMessageAsync(string message, Guid conversationId)
         {
+            if (conversationId == Guid.Empty)
+            {
+                conversationId = Guid.NewGuid();
+
+                _dbContext.ConversationStates.Add(new HotelConversation
+                {
+                    ConversationId = conversationId,
+                    UpdatedAt = DateTime.UtcNow
+                });
+
+                await _dbContext.SaveChangesAsync();
+            }
+
+            var previousState = await _conversationService.GetConversationStateAsync(conversationId);
+            var conversationContext = JsonSerializer.Serialize(new
+            {
+                previousState?.Hotel,
+                previousState?.GuestCount,
+                previousState?.CheckIn,
+                previousState?.CheckOut,
+                previousState?.RoomType,
+                previousState?.Budget,
+                previousState?.Currency
+            });
+
             var response = await _chatClient.GetResponseAsync(
     $$"""
     You are an AI hotel assistant for CleopatraAi.
@@ -42,6 +75,9 @@ namespace CleopatraAi.Services
     - currency: Budget currency.
 
     Do not invent missing information. Use null when unknown.
+    Existing conversation details are provided below. Combine them with the new
+    message; keep prior values unless the user explicitly changes them. Return
+    the complete combined details, not only values mentioned in the latest message.
 
     3. HOTEL API DECISION:
     Determine whether actual hotel information is required.
@@ -73,18 +109,23 @@ namespace CleopatraAi.Services
       "currency": null,
       "missingInformation": [],
       "answer": "A clear answer to the user's message.",
-      "RoomsInHotelFromDb": []
+      "roomsInHotelFromDb": [],
+      "hotel": null
     }
 
-    User message: {{message}}
+    Previously collected conversation details (JSON): {{conversationContext}}
+
+    Latest user message: {{message}}
     """
 );
 
             var responseText = response.Text.Trim();
+
             if (string.IsNullOrWhiteSpace(responseText))
             {
                 return new AiAnalysisResultModel
                 {
+                    ConversationId = conversationId,
                     Category = "GENERAL",
                     Answer = "I couldn't generate an answer just now. Please try again."
                 };
@@ -97,23 +138,32 @@ namespace CleopatraAi.Services
                     responseText,
                     new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
-                return new AiAnalysisResultModel
-                {
-                    Category = "GENERAL",
-                    Answer = responseText
-                };
+                throw new Exception(
+                    $"AI returned invalid JSON: {responseText}", ex);
             }
 
             if (result is null)
             {
                 return new AiAnalysisResultModel
                 {
+                    ConversationId = conversationId,
                     Category = "GENERAL",
                     Answer = "I couldn't understand the response. Please try asking another way."
                 };
             }
+
+            result.ConversationId = conversationId;
+            result.Hotel ??= previousState?.Hotel;
+            result.GuestCount ??= previousState?.GuestCount;
+            result.CheckIn ??= previousState?.CheckIn;
+            result.CheckOut ??= previousState?.CheckOut;
+            result.RoomType ??= previousState?.RoomType;
+            result.Budget ??= previousState?.Budget;
+            result.Currency ??= previousState?.Currency;
+
+            await _conversationService.UpdateConversationStateAsync(conversationId, result);
 
             if (string.IsNullOrWhiteSpace(result.Answer))
             {
@@ -122,14 +172,15 @@ namespace CleopatraAi.Services
                     : "I couldn't generate a complete answer. Please try rephrasing your question.";
             }
 
-            if (!result.MissingInformation?.Any() == true && result.Budget != null && result.Currency != null && result.CheckIn != null && result.CheckOut != null && result.GuestCount != null)
+            if (!result.MissingInformation?.Any() == true && result.Budget != null && result.Currency != null && result.CheckIn != null && result.CheckOut != null && result.GuestCount != null && !string.IsNullOrWhiteSpace(result.Hotel))
             {
                 var queryResult = await _hotelService.GetAvailableRoomsAsync(
                     result.CheckIn.Value,
                     result.CheckOut.Value,
                     result.GuestCount.Value,
                     result.RoomType ?? string.Empty,
-                    result.Budget.Value);
+                    result.Budget.Value,
+                    result.Hotel ?? string.Empty);
                 result.RoomsInHotelFromDb = queryResult;
                 if (result.RoomsInHotelFromDb.Any()) {
                     result.Answer = "Here is your options based on the provided details. Please note that availability and prices may vary, so it's best to check with the hotel directly for the most accurate information.";

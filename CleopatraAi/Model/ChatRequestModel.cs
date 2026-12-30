@@ -2,7 +2,8 @@
 {
     public class ChatRequestModel
     {
-            public string Request { get; set; } = string.Empty;
+        public required Guid ConversationId { get; set; }
+        public string Request { get; set; } = string.Empty;
 
     }
 }
